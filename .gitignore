@@ -1,0 +1,32 @@
+# ---- 政府開放資料：不隨程式碼散布，請依 README 自行下載 ----
+/1150409主要計畫圖/
+/1150409細部計畫圖/
+/2+3+4_1140506-臺灣通用電子地圖_1140506/
+*.zip
+*.7z
+# 任何殘留的 shapefile 檔案
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.sbn
+*.sbx
+
+# ---- 產出檔 ----
+/output/
+/web/data/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# ---- 編輯器 / 作業系統 / 本機工具 ----
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

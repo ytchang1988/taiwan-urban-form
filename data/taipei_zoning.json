@@ -1,0 +1,47 @@
+{
+  "_meta": {
+    "key": "分區代碼 (zone code)，對應細計-面圖資的『分區代碼』欄位",
+    "source": "台北市土地使用分區管制自治條例（BCR/FAR 為常見標準值；『特』(A)、『遷』(B) 等特別分區多由個案都市計畫書指定容積，此處暫以基準分區值近似，approx=true）",
+    "bcr": "建蔽率 building coverage ratio (0-1)",
+    "far": "容積率 floor area ratio (倍數, 2.25 = 225%)"
+  },
+  "zones": {
+    "R1":  {"name": "第一種住宅區",   "abbr": "住1",  "bcr": 0.30, "far": 0.60},
+    "R2":  {"name": "第二種住宅區",   "abbr": "住2",  "bcr": 0.35, "far": 1.20},
+    "R21": {"name": "第二之一種住宅區","abbr": "住2-1","bcr": 0.35, "far": 1.60},
+    "R22": {"name": "第二之二種住宅區","abbr": "住2-2","bcr": 0.35, "far": 2.25},
+    "R3":  {"name": "第三種住宅區",   "abbr": "住3",  "bcr": 0.45, "far": 2.25},
+    "R31": {"name": "第三之一種住宅區","abbr": "住3-1","bcr": 0.45, "far": 3.00},
+    "R32": {"name": "第三之二種住宅區","abbr": "住3-2","bcr": 0.45, "far": 4.00},
+    "R4":  {"name": "第四種住宅區",   "abbr": "住4",  "bcr": 0.50, "far": 3.00},
+    "R41": {"name": "第四之一種住宅區","abbr": "住4-1","bcr": 0.50, "far": 4.00},
+    "B1":  {"name": "第一種商業區",   "abbr": "商1",  "bcr": 0.55, "far": 3.60},
+    "B2":  {"name": "第二種商業區",   "abbr": "商2",  "bcr": 0.65, "far": 6.30},
+    "B3":  {"name": "第三種商業區",   "abbr": "商3",  "bcr": 0.65, "far": 5.60},
+    "B4":  {"name": "第四種商業區",   "abbr": "商4",  "bcr": 0.75, "far": 8.00},
+    "I2":  {"name": "第二種工業區",   "abbr": "工2",  "bcr": 0.45, "far": 2.00},
+    "I3":  {"name": "第三種工業區",   "abbr": "工3",  "bcr": 0.55, "far": 3.00},
+
+    "R1A": {"name": "第一種住宅區(特)",   "abbr": "住1(特)",  "bcr": 0.30, "far": 0.60, "approx": true},
+    "R2A": {"name": "第二種住宅區(特)",   "abbr": "住2(特)",  "bcr": 0.35, "far": 1.20, "approx": true},
+    "R21A":{"name": "第二之一種住宅區(特)","abbr": "住2-1(特)","bcr": 0.35, "far": 1.60, "approx": true},
+    "R3A": {"name": "第三種住宅區(特)",   "abbr": "住3(特)",  "bcr": 0.45, "far": 2.25, "approx": true},
+    "R3B": {"name": "第三種住宅區(特)(遷)","abbr": "住3(特)(遷)","bcr": 0.45, "far": 2.25, "approx": true},
+    "R31A":{"name": "第三之一種住宅區(特)","abbr": "住3-1(特)","bcr": 0.45, "far": 3.00, "approx": true},
+    "R32A":{"name": "第三之二種住宅區(特)","abbr": "住3-2(特)","bcr": 0.45, "far": 4.00, "approx": true},
+    "R4A": {"name": "第四種住宅區(特)",   "abbr": "住4(特)",  "bcr": 0.50, "far": 3.00, "approx": true},
+    "R41A":{"name": "第四之一種住宅區(特)","abbr": "住4-1(特)","bcr": 0.50, "far": 4.00, "approx": true},
+    "B1A": {"name": "第一種商業區(特)",   "abbr": "商一特",   "bcr": 0.55, "far": 3.60, "approx": true},
+    "B2A": {"name": "第二種商業區(特)",   "abbr": "商二特",   "bcr": 0.65, "far": 6.30, "approx": true},
+    "B3A": {"name": "第三種商業區(特)",   "abbr": "商三特",   "bcr": 0.65, "far": 5.60, "approx": true},
+    "B3B": {"name": "第三種商業區(特)(遷)","abbr": "商三特(遷)","bcr": 0.65, "far": 5.60, "approx": true},
+    "B4A": {"name": "第四種商業區(特)",   "abbr": "商四特",   "bcr": 0.75, "far": 8.00, "approx": true}
+  },
+  "defaults": {
+    "setback_m": 4.0,
+    "floor_height_m": 3.3,
+    "unit_footprint_area_m2": 400.0,
+    "building_spacing_m": 6.0,
+    "crs": "EPSG:3826"
+  }
+}

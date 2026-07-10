@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Urban Form — 互動量體生成</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif; }
+  body { background: #10131a; color: #e6e8ee; overflow: hidden; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  .panel { position: absolute; background: rgba(20,24,33,.92); border: 1px solid #2a3242;
+    border-radius: 10px; backdrop-filter: blur(6px); z-index: 6; }
+  #hud { top: 14px; left: 14px; padding: 12px 14px; max-width: 260px; }
+  #hud h1 { font-size: 15px; font-weight: 600; }
+  #hud .sub { font-size: 12px; color: #93a0b4; margin: 2px 0 10px; }
+  #stats { font-size: 12px; color: #b9c2d0; line-height: 1.6; }
+  #stats b { color: #e6e8ee; font-weight: 600; }
+
+  #controls { top: 14px; right: 14px; width: 272px; padding: 12px 14px; max-height: calc(100vh - 28px); overflow-y: auto; }
+  #controls h2 { font-size: 13px; font-weight: 600; margin-bottom: 10px; color: #cfd6e2; }
+  .ctl { margin-bottom: 11px; }
+  .ctl .row { display: flex; justify-content: space-between; font-size: 12px; color: #aeb8c7; margin-bottom: 4px; }
+  .ctl .row b { color: #e6e8ee; font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #3a86e5; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cfd6e2; margin-bottom: 9px; cursor: pointer; }
+  .chk input { accent-color: #3a86e5; width: 15px; height: 15px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+  button { font: inherit; font-size: 12px; color: #d7dce6; background: #1b2130;
+    border: 1px solid #2a3242; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+  button:hover { background: #232c3d; }
+  button.primary { background: #2456a8; border-color: #2f66c0; color: #fff; }
+  button.primary:hover { background: #2a63bd; }
+  button.accent { background: #1f6b4a; border-color: #2a8c62; color: #fff; }
+  button.accent:hover { background: #24805a; }
+  button:disabled { opacity: .45; cursor: default; }
+  .hr { height: 1px; background: #2a3242; margin: 12px 0; }
+
+  #legend { bottom: 14px; right: 14px; padding: 10px 12px; width: 248px; max-height: 46vh; overflow-y: auto; }
+  #legend .lh { font-size: 11px; color: #93a0b4; margin: 4px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .lg { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 3px 3px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .lg .meta { color: #8a97ab; font-size: 11px; }
+  .lg .n { margin-left: auto; color: #8a97ab; font-variant-numeric: tabular-nums; }
+
+  #hint { bottom: 14px; left: 14px; padding: 8px 12px; font-size: 12px; color: #93a0b4; max-width: 300px; }
+  #hint b { color: #cdd5e2; }
+
+  #tip { position: absolute; pointer-events: none; display: none; z-index: 8;
+    background: rgba(12,15,22,.95); border: 1px solid #313b4d; border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; line-height: 1.5; white-space: nowrap; }
+  #tip b { color: #fff; } #tip .z { color: #8fd0ff; }
+  #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; color: #93a0b4; background: rgba(16,19,26,.6); z-index: 10; }
+  #err { color: #ff9b9b; text-align: center; line-height: 1.6; }
+  code { background: #222b3a; padding: 1px 5px; border-radius: 4px; }
+
+  #loc { font-size: 12px; color: #b9c2d0; margin: 8px 0 0; line-height: 1.55; }
+  #loc b { color: #8fd0ff; font-weight: 600; }
+  #loc a { color: #8fd0ff; }
+  #labels { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+  .rlabel { position: absolute; transform: translate(-50%,-50%); font-size: 11px; color: #e7edf5;
+    background: rgba(12,15,22,.5); border: 1px solid #313b4d; border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+  #compass { position: absolute; bottom: 64px; left: 14px; width: 54px; height: 54px; z-index: 6; }
+  #needle { position: absolute; inset: 0; }
+  #needle::before { content: ''; position: absolute; left: 50%; top: 7px; transform: translateX(-50%);
+    border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 17px solid #e2564a; }
+  #needle span { position: absolute; left: 50%; top: 1px; transform: translateX(-50%); font-size: 10px; color: #e2564a; font-weight: 700; }
+  #mini { display: block; width: 100%; height: auto; margin: 10px 0 2px; border: 1px solid #2a3242;
+    border-radius: 8px; background: #0d1017; cursor: crosshair; }
+  .mm-hint { font-size: 11px; color: #8a97ab; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud" class="panel">
+  <h1>互動量體生成</h1>
+  <div class="sub">選街廓 → 調參數 → 生成</div>
+  <div id="stats">連線後端中…</div>
+  <div id="loc"></div>
+  <canvas id="mini" width="228" height="200" title="點擊移動工作窗到台北任一處"></canvas>
+  <div class="mm-hint">↑ 點小地圖移動工作窗</div>
+</div>
+
+<div id="controls" class="panel">
+  <h2>建築參數</h2>
+  <div class="ctl"><div class="row"><span>建築線退縮</span><b><span id="v-setback">4.0</span> m</b></div>
+    <input type="range" id="setback" min="0" max="12" step="0.5" value="4"></div>
+  <div class="ctl"><div class="row"><span>棟距</span><b><span id="v-spacing">6.0</span> m</b></div>
+    <input type="range" id="spacing" min="0" max="16" step="0.5" value="6"></div>
+  <div class="ctl"><div class="row"><span>單元 footprint 面積</span><b><span id="v-unit">400</span> m²</b></div>
+    <input type="range" id="unit_area" min="100" max="1200" step="50" value="400"></div>
+  <div class="ctl"><div class="row"><span>單元長寬比 (寬/深)</span><b><span id="v-aspect">1.0</span></b></div>
+    <input type="range" id="aspect" min="0.4" max="3" step="0.1" value="1"></div>
+  <div class="ctl"><div class="row"><span>量體軸向角度</span><b><span id="v-angle">0</span>°</b></div>
+    <input type="range" id="angle" min="0" max="180" step="5" value="0"></div>
+  <div class="ctl"><div class="row"><span>樓層高</span><b><span id="v-fh">3.3</span> m</b></div>
+    <input type="range" id="floor_height" min="2.5" max="4.5" step="0.1" value="3.3"></div>
+  <div class="ctl"><div class="row"><span>高度上限（0=不限）</span><b><span id="v-mh">0</span> m</b></div>
+    <input type="range" id="max_height" min="0" max="200" step="5" value="0"></div>
+  <label class="chk"><input type="checkbox" id="auto_align"><span>自動對齊街道方向（各街廓依主軸；角度變偏移量）</span></label>
+  <label class="chk"><input type="checkbox" id="whole_only"><span>完整量體（不裁切邊緣、形狀一致）</span></label>
+  <label class="chk"><input type="checkbox" id="show_ctx" checked><span>顯示底圖（道路/河川/公園）</span></label>
+  <div class="btns">
+    <button class="primary" id="gen-sel">生成選取街廓</button>
+    <button id="gen-all">全部生成</button>
+    <button id="clr-mass">清除量體</button>
+    <button id="clr-sel">清除選取</button>
+  </div>
+  <div class="hr"></div>
+  <div class="btns"><button class="accent" id="export" style="width:100%">匯出目前成果為 CityJSON</button></div>
+</div>
+
+<div id="legend" class="panel">
+  <div class="lh">使用分區 · 建蔽/容積</div><div id="legend-items"></div>
+  <div class="lh">底圖</div>
+  <div class="lg"><span class="sw" style="background:#3a6ea5"></span>河川/水域</div>
+  <div class="lg"><span class="sw" style="background:#3f8a52"></span>公園/綠地</div>
+  <div class="lg"><span class="sw" style="height:2px;background:#7a8493"></span>道路（邊界線）</div>
+</div>
+<div id="hint" class="panel">滑鼠：拖曳旋轉 · 滾輪縮放 · <b>點街廓</b>選取（可多選）· 指到看資訊</div>
+
+<div id="labels"></div>
+<div id="compass" title="北方"><div id="needle"><span>北</span></div></div>
+
+<div id="tip"></div>
+<div id="loading">連線後端、載入街廓…</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// 台灣都市計畫圖說慣用色：住宅=黃、商業=紅、工業=紫（同類以深淺區分密度）
+const ZONE_COLORS = {
+  R1:'#F6E7A6', R2:'#F1DB7C', R21:'#EFD466', R22:'#ECCD50', R3:'#EDC63C',
+  R31:'#E4B326', R32:'#D8A116', R4:'#CD8F0C', R41:'#BF8007',
+  B1:'#F0AE97', B2:'#E87E62', B3:'#DE5238', B4:'#C6351B',
+  I:'#9575C4' };
+const ZONE_LABEL = { R1:'住一',R2:'住二',R3:'住三',R31:'住三之一',R32:'住三之二',
+  R4:'住四',R41:'住四之一',B1:'商一',B2:'商二',B3:'商三',B4:'商四',I:'工業' };
+const CTX_COLORS = { water:'#3a6ea5', green:'#3f8a52', road:'#575d6b' };
+function family(z){ z=String(z||'');
+  for (const k of ['B4','B3','B2','B1','R32','R31','R41','R4','R3','R2','R1'])
+    if (z.startsWith(k)) return k;
+  if (z.startsWith('I')) return 'I'; return z; }
+
+// ---------- three.js 基礎 ----------
+const app = document.getElementById('app'), tip = document.getElementById('tip');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#161a24');
+scene.fog = new THREE.Fog('#161a24', 2600, 7200);
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 1, 12000);
+camera.up.set(0,0,1);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+app.appendChild(renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+scene.add(new THREE.AmbientLight('#ffffff', 0.45));
+scene.add(new THREE.HemisphereLight('#eaf1ff','#4a5364', 1.35));
+const sun = new THREE.DirectionalLight('#fff6ea', 1.75); sun.position.set(-0.5,-1,1.4); scene.add(sun);
+const sun2 = new THREE.DirectionalLight('#d8e6ff', 0.6); sun2.position.set(1,0.6,0.8); scene.add(sun2);
+
+const ctxGroup = new THREE.Group();     // 底圖
+const blockGroup = new THREE.Group();   // 街廓底盤（可選取）
+const massGroup = new THREE.Group();    // 生成的量體
+scene.add(ctxGroup); scene.add(blockGroup); scene.add(massGroup);
+
+const rc = new THREE.Raycaster(), pointer = new THREE.Vector2();
+let fitState = null, CENTER = [0,0], lastSummary = null;
+const selected = new Set();
+const blockMeshes = {};
+const zoneMat = {};
+const selMat = new THREE.MeshLambertMaterial({ color:'#7fd3ff', transparent:true, opacity:.65, depthWrite:false });
+function padMat(fam){ if(!zoneMat[fam]) zoneMat[fam]=new THREE.MeshLambertMaterial({
+  color:ZONE_COLORS[fam]||'#888', transparent:true, opacity:.32, depthWrite:false }); return zoneMat[fam]; }
+const massMat = {};
+function bMat(fam){ if(!massMat[fam]) massMat[fam]=new THREE.MeshLambertMaterial({ color:ZONE_COLORS[fam]||'#888' }); return massMat[fam]; }
+const ctxMat = {}; for (const k in CTX_COLORS) ctxMat[k]=new THREE.MeshBasicMaterial({ color:CTX_COLORS[k] });
+const roadLineMat = new THREE.LineBasicMaterial({ color:'#7a8493' });
+
+function shapeFrom(ring){ const s=new THREE.Shape();
+  ring.forEach(([x,y],i)=> i? s.lineTo(x,y): s.moveTo(x,y)); return s; }
+
+// ---------- 底圖 ----------
+function fillCtx(ring, cat){
+  if (!ring || ring.length<3) return;
+  try {
+    const geo = new THREE.ExtrudeGeometry(shapeFrom(ring), { depth:0.1, bevelEnabled:false });
+    const m = new THREE.Mesh(geo, ctxMat[cat]); m.position.z = -0.15; ctxGroup.add(m);
+  } catch(e){}
+}
+function roadOutline(ring){
+  if (!ring || ring.length<2) return;
+  const pts = ring.map(([x,y])=> new THREE.Vector3(x, y, 0.03));
+  pts.push(pts[0].clone()); // 封閉輪廓
+  ctxGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), roadLineMat));
+}
+function buildContext(data){
+  ctxGroup.clear();
+  for (const ring of (data.layers.water||[])) fillCtx(ring, 'water');
+  for (const ring of (data.layers.green||[])) fillCtx(ring, 'green');
+  for (const ring of (data.layers.road ||[])) roadOutline(ring);  // 道路只畫邊界線
+}
+
+// ---------- 街廓底盤 ----------
+function buildBlocks(data){
+  blockGroup.clear();
+  for (const k in blockMeshes) delete blockMeshes[k];
+  const perFam = {}, famInfo = {};
+  let minx=Infinity,miny=Infinity,maxx=-Infinity,maxy=-Infinity;
+  for (const blk of data.blocks){
+    const fam = family(blk.zone); perFam[fam]=(perFam[fam]||0)+1;
+    if (!famInfo[fam]) famInfo[fam] = { bcr:blk.bcr, far:blk.far };
+    for (const ring of blk.rings){
+      if (ring.length<3) continue;
+      const geo = new THREE.ExtrudeGeometry(shapeFrom(ring), { depth:0.6, bevelEnabled:false });
+      const m = new THREE.Mesh(geo, padMat(fam));
+      m.userData = { kind:'block', ...blk, fam };
+      blockGroup.add(m);
+      (blockMeshes[blk.block_id] ||= []).push(m);
+      for (const [x,y] of ring){ if(x<minx)minx=x; if(x>maxx)maxx=x; if(y<miny)miny=y; if(y>maxy)maxy=y; }
+    }
+  }
+  const gw = Math.max(maxx-minx, maxy-miny)*1.5 || 400;
+  const cx=(minx+maxx)/2, cy=(miny+maxy)/2;
+  const grid = new THREE.GridHelper(gw, Math.round(gw/50), '#33404f','#242b34');
+  grid.rotation.x = Math.PI/2; grid.position.set(cx,cy,-0.02); blockGroup.add(grid);
+  fitState = { cx, cy, r: Math.max(maxx-minx,maxy-miny,120), maxh: 40 };
+  resetView();
+  buildLegend(perFam, famInfo);
+  updateStats();
+}
+
+function buildLegend(perFam, famInfo){
+  const el = document.getElementById('legend-items'); el.innerHTML='';
+  Object.keys(perFam).sort().forEach(fam=>{
+    const info = famInfo[fam] || {};
+    const meta = (info.bcr!=null && info.far!=null)
+      ? `<span class="meta">建蔽${Math.round(info.bcr*100)}% 容積${Math.round(info.far*100)}%</span>` : '';
+    const r=document.createElement('div'); r.className='lg';
+    r.innerHTML=`<span class="sw" style="background:${ZONE_COLORS[fam]||'#888'}"></span>`+
+      `<span>${ZONE_LABEL[fam]||fam}</span> ${meta}<span class="n">${perFam[fam]}</span>`;
+    el.appendChild(r);
+  });
+}
+
+// ---------- 選取 ----------
+function toggleSelect(id){
+  const on = selected.has(id);
+  if (on) selected.delete(id); else selected.add(id);
+  for (const m of (blockMeshes[id]||[])) m.material = on ? padMat(m.userData.fam) : selMat;
+  updateStats();
+}
+function clearSelect(){
+  for (const id of selected) for (const m of (blockMeshes[id]||[])) m.material = padMat(m.userData.fam);
+  selected.clear(); updateStats();
+}
+
+// ---------- 生成量體 ----------
+function params(){ return {
+  setback:+setback.value, spacing:+spacing.value, unit_area:+unit_area.value,
+  aspect:+aspect.value, angle:+angle.value, floor_height:+floor_height.value,
+  whole_only: document.getElementById('whole_only').checked,
+  auto_align: document.getElementById('auto_align').checked,
+  max_height: (+max_height.value)||null }; }
+
+async function generate(ids){
+  if (!ids.length) return;
+  showLoading('生成中…');
+  try {
+    const res = await fetch('/api/generate', { method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({ block_ids: ids, params: params() }) });
+    const data = await res.json();
+    const idset = new Set(ids);
+    for (const m of [...massGroup.children]) if (idset.has(m.userData.block_id)){ massGroup.remove(m); m.geometry.dispose(); }
+    for (const b of data.buildings){
+      if (!b.ring || b.ring.length<3) continue;
+      const geo = new THREE.ExtrudeGeometry(shapeFrom(b.ring), { depth:b.height, bevelEnabled:false });
+      const m = new THREE.Mesh(geo, bMat(family(b.zone)));
+      m.userData = { kind:'mass', ...b }; massGroup.add(m);
+    }
+    lastSummary = data.summary || null;
+    updateStats();
+  } catch(e){ showErr(e); }
+  hideLoading();
+}
+function clearMass(){ for (const m of [...massGroup.children]){ massGroup.remove(m); m.geometry.dispose(); } lastSummary=null; updateStats(); }
+
+// ---------- 匯出 CityJSON ----------
+async function exportCityJSON(){
+  const buildings = massGroup.children.map(m=>m.userData).filter(u=>u.kind==='mass');
+  if (!buildings.length){ alert('目前沒有量體可匯出，請先生成。'); return; }
+  showLoading('匯出 CityJSON…');
+  try {
+    const res = await fetch('/api/export', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ center: CENTER, buildings }) });
+    const cj = await res.json();
+    const blob = new Blob([JSON.stringify(cj)], { type:'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'urbanform_export.city.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch(e){ showErr(e); }
+  hideLoading();
+}
+
+function updateStats(){
+  const nb = massGroup.children.length;
+  const hs = massGroup.children.map(m=>m.userData.height);
+  const hr = hs.length ? `${Math.min(...hs).toFixed(1)}–${Math.max(...hs).toFixed(1)} m` : '—';
+  let html =
+    `街廓 <b>${Object.keys(blockMeshes).length}</b> 個 · 已選 <b>${selected.size}</b><br>`+
+    `量體 <b>${nb.toLocaleString()}</b> 棟 · 高度 <b>${hr}</b>`;
+  if (lastSummary){
+    const a=lastSummary.allowable_floor_area, m=lastSummary.massing_floor_area;
+    html += `<br><span style="color:#93a0b4">可開發樓板</span> <b>${(a/10000).toFixed(1)}</b> 萬m²`+
+            `<br><span style="color:#93a0b4">量體樓地板</span> <b>${(m/10000).toFixed(1)}</b> 萬m² `+
+            `<span style="color:#7fd3ff">實現 ${Math.round(lastSummary.realized_ratio*100)}%</span>`;
+  }
+  document.getElementById('stats').innerHTML = html;
+  document.getElementById('gen-sel').disabled = selected.size===0;
+  document.getElementById('export').disabled = nb===0;
+}
+
+function resetView(){ if(!fitState) return; const {cx,cy,r,maxh}=fitState;
+  const d=r*1.15+80; camera.position.set(cx-d*0.7, cy-d*0.7, d*0.8+maxh);
+  controls.target.set(cx,cy,maxh*0.3); controls.update(); }
+
+// ---------- 定位（行政區 / 經緯度 / 路名標籤 / 指北針）----------
+let ROAD_LABELS = [];
+function buildLocation(loc){
+  const lb = document.getElementById('labels'); lb.innerHTML='';
+  ROAD_LABELS = (loc.road_labels||[]).map(r=>{
+    const el=document.createElement('div'); el.className='rlabel'; el.textContent=r.name;
+    lb.appendChild(el); return { el, v:new THREE.Vector3(r.x, r.y, 1) };
+  });
+  const [lon,lat] = loc.lonlat || [0,0];
+  const g = `https://www.google.com/maps/@${lat},${lon},16z`;
+  document.getElementById('loc').innerHTML =
+    `<b>${(loc.county||'')}${(loc.district||'')}</b>　${lat.toFixed(4)}°N ${lon.toFixed(4)}°E<br>`+
+    `顯示範圍約 ${Math.round((loc.window_m||1400)/100)/10} km 見方 · <a href="${g}" target="_blank" rel="noopener">Google Maps ↗</a>`;
+}
+function updateLabels(){
+  const w=innerWidth, h=innerHeight;
+  for (const L of ROAD_LABELS){
+    const p = L.v.clone().project(camera);
+    if (p.z > 1){ L.el.style.display='none'; continue; }
+    L.el.style.display='block';
+    L.el.style.left = ((p.x*0.5+0.5)*w).toFixed(0)+'px';
+    L.el.style.top  = ((-p.y*0.5+0.5)*h).toFixed(0)+'px';
+  }
+}
+function updateCompass(){
+  const o=new THREE.Vector3(0,0,0).project(camera);
+  const n=new THREE.Vector3(0,100,0).project(camera);
+  const ang=Math.atan2(n.x-o.x, n.y-o.y)*180/Math.PI; // 北方在螢幕上的方位
+  document.getElementById('needle').style.transform='rotate('+ang.toFixed(1)+'deg)';
+}
+
+// ---------- 台北小地圖（點擊移動工作窗）----------
+let OVERVIEW = null, MINI = null;   // MINI: {scale, minx, miny, pad, H, W}
+function drawMini(){
+  const cv = document.getElementById('mini'); if (!cv || !OVERVIEW) return;
+  const ctx = cv.getContext('2d'); const W=cv.width, H=cv.height, pad=8;
+  const [minx,miny,maxx,maxy] = OVERVIEW.bounds;
+  const scale = Math.min((W-2*pad)/(maxx-minx), (H-2*pad)/(maxy-miny));
+  const ox = pad + (W-2*pad - (maxx-minx)*scale)/2;
+  const oy = pad + (H-2*pad - (maxy-miny)*scale)/2;
+  MINI = {scale, minx, miny, maxy, ox, oy, H};
+  const X = x => ox + (x-minx)*scale;
+  const Y = y => H - oy - (y-miny)*scale;
+  ctx.clearRect(0,0,W,H);
+  ctx.lineWidth=1; ctx.strokeStyle='#3a475c'; ctx.fillStyle='#1a2130';
+  for (const d of OVERVIEW.districts) for (const ring of d.rings){
+    ctx.beginPath(); ring.forEach(([x,y],i)=> i?ctx.lineTo(X(x),Y(y)):ctx.moveTo(X(x),Y(y)));
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // 目前工作窗
+  const r = OVERVIEW.window_r;
+  ctx.strokeStyle='#ffcf5a'; ctx.lineWidth=1.5;
+  ctx.strokeRect(X(CENTER[0]-r), Y(CENTER[1]+r), 2*r*scale, 2*r*scale);
+  ctx.fillStyle='rgba(255,207,90,.18)';
+  ctx.fillRect(X(CENTER[0]-r), Y(CENTER[1]+r), 2*r*scale, 2*r*scale);
+}
+function miniToWorld(px, py){
+  const {scale,minx,miny,ox,oy,H} = MINI;
+  return [minx + (px-ox)/scale, miny + (H-oy-py)/scale];
+}
+
+async function loadWindow(){
+  showLoading('載入街廓…');
+  clearMass(); clearSelect();
+  try {
+    const [bl, ctx, loc] = await Promise.all([
+      fetch('/api/blocks').then(r=>r.json()),
+      fetch('/api/context').then(r=>r.json()),
+      fetch('/api/location').then(r=>r.json()),
+    ]);
+    CENTER = bl.center;
+    buildContext(ctx); buildBlocks(bl); buildLocation(loc); drawMini();
+  } catch(e){ showErr(e); }
+  hideLoading();
+}
+async function moveWindow(x, y){
+  showLoading('移動工作窗、載入新區域…');
+  try {
+    await fetch('/api/window', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ x, y }) });
+    await loadWindow();
+  } catch(e){ showErr(e); }
+}
+
+// ---------- 事件 ----------
+renderer.domElement.addEventListener('pointermove', e=>{
+  pointer.x=(e.clientX/innerWidth)*2-1; pointer.y=-(e.clientY/innerHeight)*2+1;
+  rc.setFromCamera(pointer, camera);
+  const hit = rc.intersectObjects([...massGroup.children, ...blockGroup.children], false)
+              .find(h=>h.object.userData && h.object.userData.zone);
+  if (hit){ const u=hit.object.userData;
+    tip.style.display='block'; tip.style.left=(e.clientX+14)+'px'; tip.style.top=(e.clientY+14)+'px';
+    if (u.kind==='mass') tip.innerHTML=`<span class="z">${u.zone_name}</span>（${u.zone}）<br>樓層 <b>${u.floors}</b> · 高 <b>${u.height} m</b> · 此街廓 <b>${u.units}</b> 棟<br>基地 ${u.block_area.toLocaleString()} m² · 容積 ${Math.round(u.far*100)}%<br>可開發樓板 <b>${u.b_allow.toLocaleString()}</b> / 量體 <b>${u.b_massing.toLocaleString()}</b> m²`;
+    else tip.innerHTML=`<span class="z">${u.zone_name||u.zone}</span>（${u.zone}）<br>面積 <b>${u.area.toLocaleString()}</b> m² · 建蔽 ${Math.round(u.bcr*100)}% 容積 ${Math.round(u.far*100)}%<br><span style="color:#8a97ab">點擊${selected.has(u.block_id)?'取消':''}選取</span>`;
+  } else tip.style.display='none';
+});
+renderer.domElement.addEventListener('click', e=>{
+  pointer.x=(e.clientX/innerWidth)*2-1; pointer.y=-(e.clientY/innerHeight)*2+1;
+  rc.setFromCamera(pointer, camera);
+  const hit = rc.intersectObjects(blockGroup.children, false).find(h=>h.object.userData.kind==='block');
+  if (hit) toggleSelect(hit.object.userData.block_id);
+});
+
+for (const [id,vid,fmt] of [['setback','v-setback',v=>(+v).toFixed(1)],['spacing','v-spacing',v=>(+v).toFixed(1)],
+  ['unit_area','v-unit',v=>v],['aspect','v-aspect',v=>(+v).toFixed(1)],['angle','v-angle',v=>v],
+  ['floor_height','v-fh',v=>(+v).toFixed(1)],['max_height','v-mh',v=>v]])
+  document.getElementById(id).addEventListener('input', e=> document.getElementById(vid).textContent=fmt(e.target.value));
+
+document.getElementById('gen-sel').onclick = ()=> generate([...selected]);
+document.getElementById('gen-all').onclick = ()=> generate(Object.keys(blockMeshes));
+document.getElementById('clr-mass').onclick = clearMass;
+document.getElementById('clr-sel').onclick = clearSelect;
+document.getElementById('export').onclick = exportCityJSON;
+document.getElementById('show_ctx').onchange = e=> ctxGroup.visible = e.target.checked;
+document.getElementById('mini').addEventListener('click', e=>{
+  if (!MINI) return;
+  const cv = e.currentTarget, rect = cv.getBoundingClientRect();
+  const px = (e.clientX-rect.left) * (cv.width/rect.width);
+  const py = (e.clientY-rect.top) * (cv.height/rect.height);
+  const [x,y] = miniToWorld(px, py);
+  moveWindow(x, y);
+});
+
+function showLoading(t){ const l=document.getElementById('loading'); l.style.display='flex'; l.textContent=t; }
+function hideLoading(){ document.getElementById('loading').style.display='none'; }
+function showErr(err){ const l=document.getElementById('loading'); l.style.display='flex';
+  l.innerHTML=`<span id="err">後端連線失敗：${err}<br>請先啟動 <code>py server.py</code>，再開 <code>http://localhost:8000</code></span>`; }
+
+addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); });
+(function loop(){ requestAnimationFrame(loop); controls.update(); updateLabels(); updateCompass(); renderer.render(scene, camera); })();
+
+// ---------- 啟動 ----------
+fetch('/api/defaults').then(r=>r.json()).then(d=>{
+  const set=(id,val)=>{ const el=document.getElementById(id); if(el&&val!=null){ el.value=val; el.dispatchEvent(new Event('input')); } };
+  set('setback', d.setback_m); set('spacing', d.building_spacing_m);
+  set('unit_area', d.unit_footprint_area_m2); set('floor_height', d.floor_height_m);
+}).catch(()=>{});
+
+fetch('/api/overview').then(r=>r.json()).then(d=>{ OVERVIEW = d; loadWindow(); }).catch(showErr);
+</script>
+</body>
+</html>
