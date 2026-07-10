@@ -15,6 +15,12 @@
 
 沒有這些圖資也能跑 `examples/run_synthetic.py`（合成街廓）。`data/taipei_zoning.json`（分區→建蔽/容積參數）已含在 repo。
 
+**線上 demo 用的精簡圖資**（僅台北、僅必要圖層，約 66MB）放在 `gisdata/`，已含在 repo 供部署；
+`server.py` 會優先讀 `gisdata/`，本機有完整下載資料夾時則沿用。
+
+資料來源與授權：都市計畫圖資 © 台北市政府都市發展局；臺灣通用電子地圖 © 內政部國土測繪中心。
+依《政府資料開放授權條款》第 1 版釋出，本專案僅重製必要圖層供研究/展示，著作權仍屬原機關。
+
 ## 管線 (pipeline)
 
 | 步驟 | 都市計畫概念 | 模組 |
@@ -75,6 +81,24 @@ three.js 即時渲染量體，滑鼠拖曳旋轉、滾輪縮放、指到街廓�
 
 把 shapefile 放進 `data/`，然後參考 `examples/run_synthetic.py` 把 `synthetic_blocks()`
 換成 `load_blocks("data/你的街廓.shp", zone_field="使用分區欄名")`。詳見各模組 docstring。
+
+## 線上部署（讓別人點網址就能玩）
+
+本專案含 `Dockerfile`，可部署到任何會跑 Docker 的免費平台。後端用單一 process
+（`server.py` 以模組全域狀態管理工作窗，**不可多 worker**）。
+
+**Render**（連 GitHub 最快）：
+1. [render.com](https://render.com) → New → Web Service → 連本 repo
+2. Runtime 選 **Docker**，其餘預設（Render 會自動給 `PORT`）
+3. Create → 等 build → 得到公開網址
+
+**Hugging Face Space**（免費 16GB RAM，適合此運算量）：
+1. huggingface.co → New Space → SDK 選 **Docker**
+2. 把本 repo 內容 push 進 Space（含 `gisdata/`、`Dockerfile`）
+3. 自動 build 後即有公開網址
+
+> 免費方案閒置會休眠，第一位訪客需等 20–30 秒冷啟動（載入圖資、融合全市街廓）。
+> 前端全用相對路徑，任何埠皆可；埠由平台的 `PORT` 環境變數提供。
 
 ## 座標系統
 

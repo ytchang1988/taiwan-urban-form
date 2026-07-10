@@ -36,8 +36,17 @@ from urbanform.setback import buildable_envelope  # noqa: E402
 from urbanform.massing import generate_footprints  # noqa: E402
 from urbanform.height import compute_height  # noqa: E402
 
-SHP = ROOT / "1150409細部計畫圖" / "細計-面.shp"
-EMAP_DIR = ROOT / "2+3+4_1140506-臺灣通用電子地圖_1140506" / "TWD97_121" / "臺北市"
+def _pick(*paths):
+    """回傳第一個存在的路徑；都不存在則回最後一個."""
+    for p in paths:
+        if p.exists():
+            return p
+    return paths[-1]
+
+
+# 部署用精簡圖資放 gisdata/；本機開發沿用原始下載資料夾（gisdata 不存在時 fallback）
+SHP = _pick(ROOT / "gisdata" / "細計-面.shp", ROOT / "1150409細部計畫圖" / "細計-面.shp")
+EMAP_DIR = _pick(ROOT / "gisdata" / "emap", ROOT / "2+3+4_1140506-臺灣通用電子地圖_1140506" / "TWD97_121" / "臺北市")
 WINDOW_R = 1000.0  # 工作窗半徑 (m)
 
 app = Flask(__name__, static_folder=None)
@@ -347,4 +356,4 @@ def export_cityjson():
 if __name__ == "__main__":
     import os
     port = int(os.environ.get("PORT", 8000))
-    app.run(host="127.0.0.1", port=port, debug=False)
+    app.run(host="0.0.0.0", port=port, debug=False)

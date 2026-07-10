@@ -13,6 +13,10 @@
 *.sbn
 *.sbx
 
+# 但保留部署用的精簡圖資（66MB，供線上 demo）
+!gisdata/
+!gisdata/**
+
 # ---- 產出檔 ----
 /output/
 /web/data/

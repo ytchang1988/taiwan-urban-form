@@ -2,5 +2,7 @@ geopandas>=1.0
 shapely>=2.0
 pyproj>=3.5
 numpy>=1.24
+flask>=3.0          # 互動網頁後端 server.py
+# geopandas 會自動帶入 pyogrio（讀 shapefile 引擎）
 # CityJSON 直接以標準函式庫 json 輸出，無需額外套件
 # 選用：驗證輸出 → pip install cjio ; cjval output/synthetic.city.json
