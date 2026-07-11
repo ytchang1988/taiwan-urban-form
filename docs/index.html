@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Urban Form — 互動量體生成</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif; }
+  body { background: #10131a; color: #e6e8ee; overflow: hidden; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  .panel { position: absolute; background: rgba(20,24,33,.92); border: 1px solid #2a3242;
+    border-radius: 10px; backdrop-filter: blur(6px); z-index: 6; }
+  #hud { top: 14px; left: 14px; padding: 12px 14px; max-width: 260px; }
+  #hud h1 { font-size: 15px; font-weight: 600; }
+  #hud .sub { font-size: 12px; color: #93a0b4; margin: 2px 0 10px; }
+  #stats { font-size: 12px; color: #b9c2d0; line-height: 1.6; }
+  #stats b { color: #e6e8ee; font-weight: 600; }
+
+  #controls { top: 14px; right: 14px; width: 272px; padding: 12px 14px; max-height: calc(100vh - 28px); overflow-y: auto; }
+  #controls h2 { font-size: 13px; font-weight: 600; margin-bottom: 10px; color: #cfd6e2; }
+  .ctl { margin-bottom: 11px; }
+  .ctl .row { display: flex; justify-content: space-between; font-size: 12px; color: #aeb8c7; margin-bottom: 4px; }
+  .ctl .row b { color: #e6e8ee; font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #3a86e5; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cfd6e2; margin-bottom: 9px; cursor: pointer; }
+  .chk input { accent-color: #3a86e5; width: 15px; height: 15px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+  button { font: inherit; font-size: 12px; color: #d7dce6; background: #1b2130;
+    border: 1px solid #2a3242; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+  button:hover { background: #232c3d; }
+  button.primary { background: #2456a8; border-color: #2f66c0; color: #fff; }
+  button.primary:hover { background: #2a63bd; }
+  button.accent { background: #1f6b4a; border-color: #2a8c62; color: #fff; }
+  button.accent:hover { background: #24805a; }
+  button:disabled { opacity: .45; cursor: default; }
+  .hr { height: 1px; background: #2a3242; margin: 12px 0; }
+
+  #legend { bottom: 14px; right: 14px; padding: 10px 12px; width: 248px; max-height: 46vh; overflow-y: auto; }
+  #legend .lh { font-size: 11px; color: #93a0b4; margin: 4px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .lg { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 3px 3px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .lg .meta { color: #8a97ab; font-size: 11px; }
+  .lg .n { margin-left: auto; color: #8a97ab; font-variant-numeric: tabular-nums; }
+
+  #hint { bottom: 14px; left: 14px; padding: 8px 12px; font-size: 12px; color: #93a0b4; max-width: 300px; }
+  #hint b { color: #cdd5e2; }
+
+  #tip { position: absolute; pointer-events: none; display: none; z-index: 8;
+    background: rgba(12,15,22,.95); border: 1px solid #313b4d; border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; line-height: 1.5; white-space: nowrap; }
+  #tip b { color: #fff; } #tip .z { color: #8fd0ff; }
+  #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; color: #93a0b4; background: rgba(16,19,26,.6); z-index: 10; }
+  #err { color: #ff9b9b; text-align: center; line-height: 1.6; }
+  code { background: #222b3a; padding: 1px 5px; border-radius: 4px; }
+
+  #loc { font-size: 12px; color: #b9c2d0; margin: 8px 0 0; line-height: 1.55; }
+  #loc b { color: #8fd0ff; font-weight: 600; }
+  #loc a { color: #8fd0ff; }
+  #labels { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+  .rlabel { position: absolute; transform: translate(-50%,-50%); font-size: 11px; color: #e7edf5;
+    background: rgba(12,15,22,.5); border: 1px solid #313b4d; border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+  #compass { position: absolute; bottom: 64px; left: 14px; width: 54px; height: 54px; z-index: 6; }
+  #needle { position: absolute; inset: 0; }
+  #needle::before { content: ''; position: absolute; left: 50%; top: 7px; transform: translateX(-50%);
+    border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 17px solid #e2564a; }
+  #needle span { position: absolute; left: 50%; top: 1px; transform: translateX(-50%); font-size: 10px; color: #e2564a; font-weight: 700; }
+  #mini { display: block; width: 100%; height: auto; margin: 10px 0 2px; border: 1px solid #2a3242;
+    border-radius: 8px; background: #0d1017; cursor: crosshair; }
+  .mm-hint { font-size: 11px; color: #8a97ab; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud" class="panel">
+  <h1>互動量體生成</h1>
+  <div class="sub">選街廓 → 調參數 → 生成</div>
+  <div id="stats">連線後端中…</div>
+  <div id="loc"></div>
+  <canvas id="mini" width="228" height="200" title="點擊移動工作窗到台北任一處"></canvas>
+  <div class="mm-hint">↑ 點小地圖移動工作窗</div>
+</div>
+
+<div id="controls" class="panel">
+  <h2>建築參數</h2>
+  <div class="ctl"><div class="row"><span>建築線退縮</span><b><span id="v-setback">4.0</span> m</b></div>
+    <input type="range" id="setback" min="0" max="12" step="0.5" value="4"></div>
+  <div class="ctl"><div class="row"><span>棟距</span><b><span id="v-spacing">6.0</span> m</b></div>
+    <input type="range" id="spacing" min="0" max="16" step="0.5" value="6"></div>
+  <div class="ctl"><div class="row"><span>單元 footprint 面積</span><b><span id="v-unit">400</span> m²</b></div>
+    <input type="range" id="unit_area" min="100" max="1200" step="50" value="400"></div>
+  <div class="ctl"><div class="row"><span>單元長寬比 (寬/深)</span><b><span id="v-aspect">1.0</span></b></div>
+    <input type="range" id="aspect" min="0.4" max="3" step="0.1" value="1"></div>
+  <div class="ctl"><div class="row"><span>量體軸向角度</span><b><span id="v-angle">0</span>°</b></div>
+    <input type="range" id="angle" min="0" max="180" step="5" value="0"></div>
+  <div class="ctl"><div class="row"><span>樓層高</span><b><span id="v-fh">3.3</span> m</b></div>
+    <input type="range" id="floor_height" min="2.5" max="4.5" step="0.1" value="3.3"></div>
+  <div class="ctl"><div class="row"><span>高度上限（0=不限）</span><b><span id="v-mh">0</span> m</b></div>
+    <input type="range" id="max_height" min="0" max="200" step="5" value="0"></div>
+  <label class="chk"><input type="checkbox" id="auto_align"><span>自動對齊街道方向（各街廓依主軸；角度變偏移量）</span></label>
+  <label class="chk"><input type="checkbox" id="whole_only"><span>完整量體（不裁切邊緣、形狀一致）</span></label>
+  <label class="chk"><input type="checkbox" id="show_ctx" checked><span>顯示底圖（道路/河川/公園）</span></label>
+  <div class="btns">
+    <button class="primary" id="gen-sel">生成選取街廓</button>
+    <button id="gen-all">全部生成</button>
+    <button id="clr-mass">清除量體</button>
+    <button id="clr-sel">清除選取</button>
+  </div>
+  <div class="hr"></div>
+  <div class="btns"><button class="accent" id="export" style="width:100%">匯出目前成果為 CityJSON</button></div>
+</div>
+
+<div id="legend" class="panel">
+  <div class="lh">使用分區 · 建蔽/容積</div><div id="legend-items"></div>
+  <div class="lh">底圖</div>
+  <div class="lg"><span class="sw" style="background:#3a6ea5"></span>河川/水域</div>
+  <div class="lg"><span class="sw" style="background:#3f8a52"></span>公園/綠地</div>
+  <div class="lg"><span class="sw" style="height:2px;background:#7a8493"></span>道路（邊界線）</div>
+</div>
+<div id="hint" class="panel">滑鼠：拖曳旋轉 · 滾輪縮放 · <b>點街廓</b>選取（可多選）· 指到看資訊</div>
+
+<div id="labels"></div>
+<div id="compass" title="北方"><div id="needle"><span>北</span></div></div>
+
+<div id="tip"></div>
+<div id="loading">連線後端、載入街廓…</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-clipper/6.4.2/clipper.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ===== 靜態版：所有運算在瀏覽器；資料自 docs/data/*.json 讀取 =====
+proj4.defs('EPSG:3826', '+proj=tmerc +lat_0=0 +lon_0=121 +k=0.9999 +x_0=250000 +y_0=0 +ellps=GRS80 +units=m +no_defs');
+const to4326 = (x,y)=>proj4('EPSG:3826','WGS84',[x,y]);
+const WINDOW_R = 1000;
+let CENTER = [0,0], ALL = null, OVERVIEW = null, MINI = null, lastSummary = null;
+
+const ZONE_COLORS = {
+  R1:'#F6E7A6', R2:'#F1DB7C', R21:'#EFD466', R22:'#ECCD50', R3:'#EDC63C',
+  R31:'#E4B326', R32:'#D8A116', R4:'#CD8F0C', R41:'#BF8007',
+  B1:'#F0AE97', B2:'#E87E62', B3:'#DE5238', B4:'#C6351B', I:'#9575C4' };
+const ZONE_LABEL = { R1:'住一',R2:'住二',R3:'住三',R31:'住三之一',R32:'住三之二',
+  R4:'住四',R41:'住四之一',B1:'商一',B2:'商二',B3:'商三',B4:'商四',I:'工業' };
+const CTX_COLORS = { water:'#3a6ea5', green:'#3f8a52' };
+function family(z){ z=String(z||'');
+  for (const k of ['B4','B3','B2','B1','R32','R31','R41','R4','R3','R2','R1']) if (z.startsWith(k)) return k;
+  if (z.startsWith('I')) return 'I'; return z; }
+
+// ---------- Clipper 平面幾何（座標為 EPSG:3826 公尺）----------
+const CL = ClipperLib, SC = 100;
+const toPath = ring => ring.map(([x,y])=>({X:Math.round(x*SC),Y:Math.round(y*SC)}));
+const toRing = path => path.map(p=>[p.X/SC, p.Y/SC]);
+function clOffset(rings, delta){
+  const co = new CL.ClipperOffset(2.0, 0.25*SC);
+  co.AddPaths(rings.map(toPath), CL.JoinType.jtMiter, CL.EndType.etClosedPolygon);
+  const sol = []; co.Execute(sol, delta*SC); return sol;
+}
+function clIntersect(subj, clip){
+  const c = new CL.Clipper(); c.AddPaths(subj, CL.PolyType.ptSubject, true); c.AddPaths(clip, CL.PolyType.ptClip, true);
+  const sol = []; c.Execute(CL.ClipType.ctIntersection, sol, CL.PolyFillType.pftNonZero, CL.PolyFillType.pftNonZero); return sol;
+}
+const pathArea = p => Math.abs(CL.Clipper.Area(p))/(SC*SC);
+function rot(x,y,deg,cx,cy){ const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a),dx=x-cx,dy=y-cy; return [cx+dx*c-dy*s, cy+dx*s+dy*c]; }
+function pnpoly(x,y,r){ let inside=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) inside=!inside; } return inside; }
+function inMulti(x,y,rings){ let c=false; for(const r of rings) if(pnpoly(x,y,r)) c=!c; return c; }
+function ringCentroid(r){ let x=0,y=0; for(const p of r){x+=p[0];y+=p[1];} return [x/r.length, y/r.length]; }
+
+// 對單一街廓做 massing（座標絕對 3826），回傳 {buildings, allowable, massing, units}
+function massBlock(b, P){
+  const rings = [].concat(...b.r);                       // 所有環（含各 part 與洞）
+  const envPaths = clOffset(rings, -P.setback);          // 退縮後可建範圍
+  if (!envPaths.length) return null;
+  const ang = P.auto_align ? (b.ang + P.angle) : P.angle;
+  const [cx,cy] = ringCentroid(rings[0]);
+  const envF = envPaths.map(p => toRing(p).map(([x,y])=>rot(x,y,-ang,cx,cy)));   // 旋到工作座標
+  const envClip = envF.map(toPath);
+  let minx=1e18,miny=1e18,maxx=-1e18,maxy=-1e18;
+  for (const r of envF) for (const [x,y] of r){ if(x<minx)minx=x; if(x>maxx)maxx=x; if(y<miny)miny=y; if(y>maxy)maxy=y; }
+  const w=Math.sqrt(P.unit*P.aspect), d=Math.sqrt(P.unit/P.aspect), sx=w+P.spacing, sy=d+P.spacing;
+  const budget=b.bcr*b.a, cands=[];
+  for (let y=miny; y<maxy; y+=sy) for (let x=minx; x<maxx; x+=sx){
+    const cell=[[x,y],[x+w,y],[x+w,y+d],[x,y+d]];
+    if (P.whole){
+      if (cell.every(([px,py])=>inMulti(px,py,envF))) cands.push({ring:cell, area:w*d});
+    } else {
+      for (const path of clIntersect([toPath(cell)], envClip)){ const a=pathArea(path); if (a>=0.35*P.unit) cands.push({ring:toRing(path), area:a}); }
+    }
+  }
+  if (!cands.length && !P.whole) for (const p of envClip) cands.push({ring:toRing(p), area:pathArea(p)});
+  cands.sort((m,n)=>n.area-m.area);
+  let used=0; const kept=[];
+  for (const c of cands){ if (used>=budget) break; kept.push(c); used+=c.area; }
+  if (!kept.length) return null;
+  const allowed=b.far*b.a, eff=Math.max(used, 0.15*b.a);
+  let floors=Math.max(1, Math.round(allowed/eff)), height=floors*P.fh;
+  if (P.maxh && height>P.maxh){ height=P.maxh; floors=Math.max(1,Math.floor(P.maxh/P.fh)); }
+  const buildings = kept.map(c => ({ ring: c.ring.map(([px,py])=>rot(px,py,ang,cx,cy)), height, floors }));
+  return { buildings, allowable:allowed, massing:used*floors, units:kept.length };
+}
+
+// ---------- three.js ----------
+const app=document.getElementById('app'), tip=document.getElementById('tip');
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#161a24'); scene.fog=new THREE.Fog('#161a24',2600,7200);
+const camera=new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 1, 12000); camera.up.set(0,0,1);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight); app.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera, renderer.domElement); controls.enableDamping=true; controls.dampingFactor=0.08;
+scene.add(new THREE.AmbientLight('#ffffff',0.45)); scene.add(new THREE.HemisphereLight('#eaf1ff','#4a5364',1.35));
+const sun=new THREE.DirectionalLight('#fff6ea',1.75); sun.position.set(-0.5,-1,1.4); scene.add(sun);
+const sun2=new THREE.DirectionalLight('#d8e6ff',0.6); sun2.position.set(1,0.6,0.8); scene.add(sun2);
+const ctxGroup=new THREE.Group(), blockGroup=new THREE.Group(), massGroup=new THREE.Group();
+scene.add(ctxGroup); scene.add(blockGroup); scene.add(massGroup);
+const rc=new THREE.Raycaster(), pointer=new THREE.Vector2();
+let fitState=null; const selected=new Set(); const blockMeshes={}, byId={};
+const zoneMat={}, massMat={}, roadLineMat=new THREE.LineBasicMaterial({color:'#7a8493'});
+const selMat=new THREE.MeshLambertMaterial({color:'#7fd3ff',transparent:true,opacity:.65,depthWrite:false});
+const padMat=f=>zoneMat[f]||(zoneMat[f]=new THREE.MeshLambertMaterial({color:ZONE_COLORS[f]||'#888',transparent:true,opacity:.32,depthWrite:false}));
+const bMat=f=>massMat[f]||(massMat[f]=new THREE.MeshLambertMaterial({color:ZONE_COLORS[f]||'#888'}));
+const ctxMat={ water:new THREE.MeshBasicMaterial({color:CTX_COLORS.water}), green:new THREE.MeshBasicMaterial({color:CTX_COLORS.green}) };
+const L=([x,y])=>[x-CENTER[0], y-CENTER[1]];
+function shapeFrom(ring){ const s=new THREE.Shape(); ring.forEach((p,i)=>{const[x,y]=L(p); i?s.lineTo(x,y):s.moveTo(x,y);}); return s; }
+function bboxHit(bb,x0,y0,x1,y1){ return bb[0]<=x1&&bb[2]>=x0&&bb[1]<=y1&&bb[3]>=y0; }
+
+// ---------- 底圖 ----------
+function buildContext(){
+  ctxGroup.clear();
+  const [cx,cy]=CENTER, R=WINDOW_R, x0=cx-R,y0=cy-R,x1=cx+R,y1=cy+R;
+  for (const cat of ['water','green']) for (const rings of ALL[cat]) if (bboxHit(rings.__bb,x0,y0,x1,y1)) for (const part of rings.parts){
+    try{ const g=new THREE.ExtrudeGeometry(shapeFrom(part[0]),{depth:0.1,bevelEnabled:false}); const m=new THREE.Mesh(g,ctxMat[cat]); m.position.z=-0.15; ctxGroup.add(m);}catch(e){}
+  }
+  for (const ln of ALL.roads) if (bboxHit(ln.__bb,x0,y0,x1,y1)){
+    const pts=ln.c.map(p=>{const[x,y]=L(p); return new THREE.Vector3(x,y,0.03);});
+    ctxGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), roadLineMat));
+  }
+}
+
+// ---------- 街廓底盤 ----------
+function buildBlocks(list){
+  blockGroup.clear(); for (const k in blockMeshes) delete blockMeshes[k];
+  const perFam={}, famInfo={};
+  let minx=1e18,miny=1e18,maxx=-1e18,maxy=-1e18;
+  for (const b of list){
+    const fam=family(b.z); perFam[fam]=(perFam[fam]||0)+1; if(!famInfo[fam]) famInfo[fam]={bcr:b.bcr,far:b.far};
+    for (const part of b.r){ const ring=part[0]; if(ring.length<3) continue;
+      const g=new THREE.ExtrudeGeometry(shapeFrom(ring),{depth:0.6,bevelEnabled:false});
+      const m=new THREE.Mesh(g,padMat(fam)); m.userData={kind:'block',id:b.id,zone:b.z,zone_name:b.zn,bcr:b.bcr,far:b.far,area:b.a,fam};
+      blockGroup.add(m); (blockMeshes[b.id]||=[]).push(m);
+      for (const p of ring){ if(p[0]<minx)minx=p[0]; if(p[0]>maxx)maxx=p[0]; if(p[1]<miny)miny=p[1]; if(p[1]>maxy)maxy=p[1]; }
+    }
+  }
+  const gw=Math.max(maxx-minx,maxy-miny,120), gc=[(minx+maxx)/2-CENTER[0],(miny+maxy)/2-CENTER[1]];
+  const grid=new THREE.GridHelper(gw*1.3, Math.round(gw*1.3/50),'#33404f','#242b34'); grid.rotation.x=Math.PI/2; grid.position.set(gc[0],gc[1],-0.02); blockGroup.add(grid);
+  fitState={cx:gc[0],cy:gc[1],r:Math.max(maxx-minx,maxy-miny,120),maxh:40}; resetView();
+  buildLegend(perFam,famInfo); updateStats();
+}
+function buildLegend(perFam,famInfo){
+  const el=document.getElementById('legend-items'); el.innerHTML='';
+  Object.keys(perFam).sort().forEach(fam=>{ const i=famInfo[fam]||{};
+    const meta=(i.bcr!=null)?`<span class="meta">建蔽${Math.round(i.bcr*100)}% 容積${Math.round(i.far*100)}%</span>`:'';
+    const r=document.createElement('div'); r.className='lg';
+    r.innerHTML=`<span class="sw" style="background:${ZONE_COLORS[fam]||'#888'}"></span><span>${ZONE_LABEL[fam]||fam}</span> ${meta}<span class="n">${perFam[fam]}</span>`;
+    el.appendChild(r); });
+}
+
+// ---------- 選取 ----------
+function toggleSelect(id){ const on=selected.has(id); if(on)selected.delete(id); else selected.add(id);
+  for (const m of (blockMeshes[id]||[])) m.material = on?padMat(m.userData.fam):selMat; updateStats(); }
+function clearSelect(){ for (const id of selected) for (const m of (blockMeshes[id]||[])) m.material=padMat(m.userData.fam); selected.clear(); updateStats(); }
+
+// ---------- 生成 ----------
+function params(){ return { setback:+setback.value, spacing:+spacing.value, unit:+unit_area.value, aspect:+aspect.value,
+  angle:+angle.value, fh:+floor_height.value, whole:document.getElementById('whole_only').checked,
+  auto_align:document.getElementById('auto_align').checked, maxh:(+max_height.value)||null }; }
+function genInto(blocks){
+  showLoading('生成中…');
+  setTimeout(()=>{ // 讓 loading 先畫出來
+    const P=params(); const idset=new Set(blocks.map(b=>b.id));
+    for (const m of [...massGroup.children]) if (idset.has(m.userData.block_id)){ massGroup.remove(m); m.geometry.dispose(); }
+    let allow=0, mass=0, built=0;
+    for (const b of blocks){ const res=massBlock(b,P); if(!res) continue; allow+=res.allowable; mass+=res.massing; built++;
+      let k=0; for (const bd of res.buildings){ if(bd.ring.length<3) continue;
+        const g=new THREE.ExtrudeGeometry(shapeFrom(bd.ring),{depth:bd.height,bevelEnabled:false});
+        const m=new THREE.Mesh(g,bMat(family(b.z)));
+        m.userData={kind:'mass',block_id:b.id,zone:b.z,zone_name:b.zn,far:b.far,bcr:b.bcr,floors:bd.floors,height:+bd.height.toFixed(2),units:res.units,block_area:b.a,ringAbs:bd.ring,id:b.id+'_'+(k++)};
+        massGroup.add(m);
+      }
+    }
+    lastSummary={allowable_floor_area:Math.round(allow), massing_floor_area:Math.round(mass), realized_ratio: allow?mass/allow:0, built_blocks:built};
+    updateStats(); hideLoading();
+  }, 30);
+}
+function clearMass(){ for (const m of [...massGroup.children]){ massGroup.remove(m); m.geometry.dispose(); } lastSummary=null; updateStats(); }
+function updateStats(){
+  const nb=massGroup.children.length, hs=massGroup.children.map(m=>m.userData.height);
+  const hr=hs.length?`${Math.min(...hs).toFixed(1)}–${Math.max(...hs).toFixed(1)} m`:'—';
+  let html=`街廓 <b>${Object.keys(blockMeshes).length}</b> 個 · 已選 <b>${selected.size}</b><br>量體 <b>${nb.toLocaleString()}</b> 棟 · 高度 <b>${hr}</b>`;
+  if (lastSummary){ const a=lastSummary.allowable_floor_area, m=lastSummary.massing_floor_area;
+    html+=`<br><span style="color:#93a0b4">可開發樓板</span> <b>${(a/10000).toFixed(1)}</b> 萬m²<br><span style="color:#93a0b4">量體樓地板</span> <b>${(m/10000).toFixed(1)}</b> 萬m² <span style="color:#7fd3ff">實現 ${Math.round(lastSummary.realized_ratio*100)}%</span>`; }
+  document.getElementById('stats').innerHTML=html;
+  document.getElementById('gen-sel').disabled=selected.size===0; document.getElementById('export').disabled=nb===0;
+}
+
+// ---------- 匯出 CityJSON ----------
+function exportCityJSON(){
+  const bs=massGroup.children.map(m=>m.userData).filter(u=>u.kind==='mass'); if(!bs.length){alert('目前沒有量體，請先生成');return;}
+  const verts=[], vmap=new Map(), objs={};
+  const addv=(x,y,z)=>{ const k=x.toFixed(3)+','+y.toFixed(3)+','+z.toFixed(3); let i=vmap.get(k); if(i===undefined){i=verts.length;vmap.set(k,i);verts.push([x,y,z]);} return i; };
+  for (const u of bs){ const ring=u.ringAbs, h=u.height, n=ring.length;
+    const bot=ring.map(([x,y])=>addv(x,y,0)), top=ring.map(([x,y])=>addv(x,y,h));
+    const shell=[[bot.slice().reverse()],[top.slice()]];
+    for (let i=0;i<n;i++){ const j=(i+1)%n; shell.push([[bot[i],bot[j],top[j],top[i]]]); }
+    objs[u.id]={type:'Building',attributes:{zone:u.zone,zone_name:u.zone_name,bcr:u.bcr,far:u.far,floors:u.floors,height_m:u.height,units:u.units},geometry:[{type:'Solid',lod:'1',boundaries:[shell]}]};
+  }
+  let mnx=1e18,mny=1e18; for (const v of verts){ mnx=Math.min(mnx,v[0]); mny=Math.min(mny,v[1]); }
+  const sc=0.001, vi=verts.map(v=>[Math.round((v[0]-mnx)/sc),Math.round((v[1]-mny)/sc),Math.round(v[2]/sc)]);
+  const cj={type:'CityJSON',version:'1.1',transform:{scale:[sc,sc,sc],translate:[mnx,mny,0]},metadata:{referenceSystem:'https://www.opengis.net/def/crs/EPSG/0/3826'},CityObjects:objs,vertices:vi};
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(cj)],{type:'application/json'})); a.download='urbanform_export.city.json'; a.click();
+}
+
+// ---------- 定位 / 路名 / 指北針 ----------
+let ROAD_LABELS=[];
+function buildLocation(){
+  const lb=document.getElementById('labels'); lb.innerHTML=''; ROAD_LABELS=[];
+  const [cx,cy]=CENTER, R=WINDOW_R;
+  for (const r of ALL.labels) if (Math.abs(r.x-cx)<R && Math.abs(r.y-cy)<R){
+    const el=document.createElement('div'); el.className='rlabel'; el.textContent=r.name; lb.appendChild(el);
+    ROAD_LABELS.push({el, v:new THREE.Vector3(r.x-cx, r.y-cy, 1)});
+  }
+  let district=''; for (const d of ALL.districts) for (const ring of d.rings) if (pnpoly(cx,cy,ring)){ district=d.name; break; }
+  const [lon,lat]=to4326(cx,cy), g=`https://www.google.com/maps/@${lat},${lon},16z`;
+  document.getElementById('loc').innerHTML=`<b>臺北市${district}</b>　${lat.toFixed(4)}°N ${lon.toFixed(4)}°E<br>顯示範圍約 ${WINDOW_R*2/1000} km 見方 · <a href="${g}" target="_blank" rel="noopener">Google Maps ↗</a>`;
+}
+function updateLabels(){ const w=innerWidth,h=innerHeight; for (const Lb of ROAD_LABELS){ const p=Lb.v.clone().project(camera);
+  if (p.z>1){ Lb.el.style.display='none'; continue; } Lb.el.style.display='block'; Lb.el.style.left=((p.x*0.5+0.5)*w).toFixed(0)+'px'; Lb.el.style.top=((-p.y*0.5+0.5)*h).toFixed(0)+'px'; } }
+function updateCompass(){ const o=new THREE.Vector3(0,0,0).project(camera), n=new THREE.Vector3(0,100,0).project(camera);
+  document.getElementById('needle').style.transform='rotate('+(Math.atan2(n.x-o.x,n.y-o.y)*180/Math.PI).toFixed(1)+'deg)'; }
+
+// ---------- 小地圖 ----------
+function drawMini(){ const cv=document.getElementById('mini'); if(!cv||!OVERVIEW) return;
+  const ctx=cv.getContext('2d'), W=cv.width, H=cv.height, pad=8, [minx,miny,maxx,maxy]=OVERVIEW.bounds;
+  const scale=Math.min((W-2*pad)/(maxx-minx),(H-2*pad)/(maxy-miny));
+  const ox=pad+(W-2*pad-(maxx-minx)*scale)/2, oy=pad+(H-2*pad-(maxy-miny)*scale)/2;
+  MINI={scale,minx,miny,ox,oy,H}; const X=x=>ox+(x-minx)*scale, Y=y=>H-oy-(y-miny)*scale;
+  ctx.clearRect(0,0,W,H); ctx.lineWidth=1; ctx.strokeStyle='#3a475c'; ctx.fillStyle='#1a2130';
+  for (const d of OVERVIEW.districts) for (const ring of d.rings){ ctx.beginPath(); ring.forEach(([x,y],i)=>i?ctx.lineTo(X(x),Y(y)):ctx.moveTo(X(x),Y(y))); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  const r=WINDOW_R; ctx.strokeStyle='#ffcf5a'; ctx.lineWidth=1.5; ctx.strokeRect(X(CENTER[0]-r),Y(CENTER[1]+r),2*r*scale,2*r*scale);
+  ctx.fillStyle='rgba(255,207,90,.18)'; ctx.fillRect(X(CENTER[0]-r),Y(CENTER[1]+r),2*r*scale,2*r*scale);
+}
+const miniToWorld=(px,py)=>{ const{scale,minx,miny,ox,oy,H}=MINI; return [minx+(px-ox)/scale, miny+(H-oy-py)/scale]; };
+
+// ---------- 視窗 ----------
+function loadWindow(){
+  showLoading('載入街廓…');
+  setTimeout(()=>{ const [cx,cy]=CENTER, R=WINDOW_R;
+    const win=ALL.blocks.filter(b=>bboxHit(b.__bb,cx-R,cy-R,cx+R,cy+R));
+    clearMass(); clearSelect();
+    buildContext(); buildBlocks(win); buildLocation(); drawMini(); hideLoading();
+  }, 30);
+}
+function resetView(){ if(!fitState) return; const{cx,cy,r,maxh}=fitState; const d=r*1.15+80;
+  camera.position.set(cx-d*0.7,cy-d*0.7,d*0.8+maxh); controls.target.set(cx,cy,maxh*0.3); controls.update(); }
+
+// ---------- 事件 ----------
+renderer.domElement.addEventListener('pointermove', e=>{ pointer.x=(e.clientX/innerWidth)*2-1; pointer.y=-(e.clientY/innerHeight)*2+1; rc.setFromCamera(pointer,camera);
+  const hit=rc.intersectObjects([...massGroup.children,...blockGroup.children],false).find(h=>h.object.userData&&h.object.userData.zone);
+  if (hit){ const u=hit.object.userData; tip.style.display='block'; tip.style.left=(e.clientX+14)+'px'; tip.style.top=(e.clientY+14)+'px';
+    if (u.kind==='mass') tip.innerHTML=`<span class="z">${u.zone_name}</span>（${u.zone}）<br>樓層 <b>${u.floors}</b> · 高 <b>${u.height} m</b> · 此街廓 <b>${u.units}</b> 棟<br>基地 ${u.block_area.toLocaleString()} m² · 容積 ${Math.round(u.far*100)}%`;
+    else tip.innerHTML=`<span class="z">${u.zone_name||u.zone}</span>（${u.zone}）<br>面積 <b>${u.area.toLocaleString()}</b> m² · 建蔽 ${Math.round(u.bcr*100)}% 容積 ${Math.round(u.far*100)}%<br><span style="color:#8a97ab">點擊${selected.has(u.id)?'取消':''}選取</span>`;
+  } else tip.style.display='none'; });
+renderer.domElement.addEventListener('click', e=>{ pointer.x=(e.clientX/innerWidth)*2-1; pointer.y=-(e.clientY/innerHeight)*2+1; rc.setFromCamera(pointer,camera);
+  const hit=rc.intersectObjects(blockGroup.children,false).find(h=>h.object.userData.kind==='block'); if (hit) toggleSelect(hit.object.userData.id); });
+for (const [id,vid,fmt] of [['setback','v-setback',v=>(+v).toFixed(1)],['spacing','v-spacing',v=>(+v).toFixed(1)],['unit_area','v-unit',v=>v],['aspect','v-aspect',v=>(+v).toFixed(1)],['angle','v-angle',v=>v],['floor_height','v-fh',v=>(+v).toFixed(1)],['max_height','v-mh',v=>v]])
+  document.getElementById(id).addEventListener('input',e=>document.getElementById(vid).textContent=fmt(e.target.value));
+document.getElementById('gen-sel').onclick=()=>genInto([...selected].map(id=>byId[id]).filter(Boolean));
+document.getElementById('gen-all').onclick=()=>{ const [cx,cy]=CENTER,R=WINDOW_R; genInto(ALL.blocks.filter(b=>bboxHit(b.__bb,cx-R,cy-R,cx+R,cy+R))); };
+document.getElementById('clr-mass').onclick=clearMass;
+document.getElementById('clr-sel').onclick=clearSelect;
+document.getElementById('export').onclick=exportCityJSON;
+document.getElementById('show_ctx').onchange=e=>ctxGroup.visible=e.target.checked;
+document.getElementById('mini').addEventListener('click', e=>{ if(!MINI) return; const cv=e.currentTarget, r=cv.getBoundingClientRect();
+  const [x,y]=miniToWorld((e.clientX-r.left)*(cv.width/r.width),(e.clientY-r.top)*(cv.height/r.height)); CENTER=[x,y]; loadWindow(); });
+function showLoading(t){ const l=document.getElementById('loading'); l.style.display='flex'; l.textContent=t; }
+function hideLoading(){ document.getElementById('loading').style.display='none'; }
+function showErr(x){ const l=document.getElementById('loading'); l.style.display='flex'; l.innerHTML=`<span id="err">載入失敗：${x}</span>`; }
+addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+(function loop(){ requestAnimationFrame(loop); controls.update(); updateLabels(); updateCompass(); renderer.render(scene,camera); })();
+
+// ---------- 載入資料 ----------
+function bbOf(rings){ let a=[1e18,1e18,-1e18,-1e18]; for(const p of rings) for(const [x,y] of p){ if(x<a[0])a[0]=x; if(y<a[1])a[1]=y; if(x>a[2])a[2]=x; if(y>a[3])a[3]=y; } return a; }
+Promise.all(['blocks','context','roads','districts','roadlabels'].map(n=>fetch('data/'+n+'.json').then(r=>r.json())))
+.then(([bk,cx,rd,ds,lb])=>{
+  ALL={};
+  ALL.blocks=bk.blocks.map((b,i)=>{ b.id=i; b.__bb=bbOf([].concat(...b.r)); return b; });
+  ALL.green=cx.green.map(parts=>({parts, __bb:bbOf([].concat(...parts))}));
+  ALL.water=cx.water.map(parts=>({parts, __bb:bbOf([].concat(...parts))}));
+  ALL.roads=rd.roads.map(c=>({c, __bb:bbOf([c])}));
+  ALL.districts=ds.districts.flatMap(d=>[d]); // keep name+rings
+  ALL.labels=lb.labels;
+  OVERVIEW={districts:ds.districts, bounds:ds.bounds, window_r:WINDOW_R};
+  for (const b of ALL.blocks) byId[b.id]=b;
+  // 預設中心：街廓 bbox 中心的中位數
+  const xs=ALL.blocks.map(b=>(b.__bb[0]+b.__bb[2])/2).sort((a,c)=>a-c), ys=ALL.blocks.map(b=>(b.__bb[1]+b.__bb[3])/2).sort((a,c)=>a-c);
+  CENTER=[xs[xs.length>>1], ys[ys.length>>1]];
+  loadWindow();
+}).catch(showErr);
+</script>
+</body>
+</html>

@@ -84,7 +84,25 @@ three.js 即時渲染量體，滑鼠拖曳旋轉、滾輪縮放、指到街廓�
 
 ## 線上部署（讓別人點網址就能玩）
 
-本專案含 `Dockerfile`，可部署到任何會跑 Docker 的免費平台。後端用單一 process
+### GitHub Pages 靜態版（推薦，免主機、免冷啟動）
+
+`docs/` 是**純瀏覽器版**：所有運算在前端做（three.js 顯示、ClipperLib 平面幾何、
+proj4 座標轉換），圖資是預先算好的靜態 JSON（`docs/data/`，全台北約 6.4MB）。
+
+啟用：GitHub repo → Settings → Pages → Source 選 **main 分支 `/docs` 資料夾** → Save。
+幾分鐘後網址就是 `https://ytchang1988.github.io/<repo>/`，別人點開即玩，無伺服器成本。
+
+重新產生靜態圖資（改了資料或參數時）：
+```bash
+py build_static.py    # 讀 gisdata/ → 輸出 docs/data/*.json
+```
+
+本機預覽靜態版：`py -m http.server 8090 -d docs` → 開 `http://localhost:8090`。
+
+### Docker 後端版（Render / Hugging Face）
+
+若想跑完整 Python 後端（例如要即時換更大範圍），本專案也含 `Dockerfile`，
+可部署到任何會跑 Docker 的免費平台。後端用單一 process
 （`server.py` 以模組全域狀態管理工作窗，**不可多 worker**）。
 
 **Render**（連 GitHub 最快）：
