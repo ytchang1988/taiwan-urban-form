@@ -1,4 +1,4 @@
-# Urban Form — 都市型態程序化模擬工具
+# Taiwan Urban Form — 台灣都市型態程序化模擬工具
 
 以**都市計畫法規驅動**的程序化都市量體 (procedural urban massing) 生成器。
 輸入街廓與使用分區圖資，依台北市土地使用分區管制規定推算量體，輸出 **3D GIS (CityJSON / CityGML)**。
