@@ -80,7 +80,7 @@
 <div id="hud" class="panel">
   <h1>互動量體生成</h1>
   <div class="sub">選街廓 → 調參數 → 生成</div>
-  <div id="stats">連線後端中…</div>
+  <div id="stats">載入中…</div>
   <div id="loc"></div>
   <canvas id="mini" width="228" height="200" title="點擊移動工作窗到台北任一處"></canvas>
   <div class="mm-hint">↑ 點小地圖移動工作窗</div>
@@ -128,7 +128,7 @@
 <div id="compass" title="北方"><div id="needle"><span>北</span></div></div>
 
 <div id="tip"></div>
-<div id="loading">連線後端、載入街廓…</div>
+<div id="loading">載入圖資中…</div>
 
 <script type="importmap">
 { "imports": {
@@ -400,21 +400,23 @@ addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.up
 
 // ---------- 載入資料 ----------
 function bbOf(rings){ let a=[1e18,1e18,-1e18,-1e18]; for(const p of rings) for(const [x,y] of p){ if(x<a[0])a[0]=x; if(y<a[1])a[1]=y; if(x>a[2])a[2]=x; if(y>a[3])a[3]=y; } return a; }
-Promise.all(['blocks','context','roads','districts','roadlabels'].map(n=>fetch('data/'+n+'.json').then(r=>r.json())))
-.then(([bk,cx,rd,ds,lb])=>{
-  ALL={};
+const jget = n => fetch('data/'+n+'.json').then(r=>r.json());
+// 先載必要的（街廓/區界/路名）→ 立即可操作；底圖（道路/河川/公園）背景再補
+Promise.all([jget('blocks'), jget('districts'), jget('roadlabels')]).then(([bk,ds,lb])=>{
+  ALL={ green:[], water:[], roads:[] };
   ALL.blocks=bk.blocks.map((b,i)=>{ b.id=i; b.__bb=bbOf([].concat(...b.r)); return b; });
-  ALL.green=cx.green.map(parts=>({parts, __bb:bbOf([].concat(...parts))}));
-  ALL.water=cx.water.map(parts=>({parts, __bb:bbOf([].concat(...parts))}));
-  ALL.roads=rd.roads.map(c=>({c, __bb:bbOf([c])}));
-  ALL.districts=ds.districts.flatMap(d=>[d]); // keep name+rings
-  ALL.labels=lb.labels;
+  ALL.districts=ds.districts; ALL.labels=lb.labels;
   OVERVIEW={districts:ds.districts, bounds:ds.bounds, window_r:WINDOW_R};
   for (const b of ALL.blocks) byId[b.id]=b;
-  // 預設中心：街廓 bbox 中心的中位數
   const xs=ALL.blocks.map(b=>(b.__bb[0]+b.__bb[2])/2).sort((a,c)=>a-c), ys=ALL.blocks.map(b=>(b.__bb[1]+b.__bb[3])/2).sort((a,c)=>a-c);
   CENTER=[xs[xs.length>>1], ys[ys.length>>1]];
-  loadWindow();
+  loadWindow();  // 街廓先出來、可立即操作
+  Promise.all([jget('context'), jget('roads')]).then(([cx,rd])=>{
+    ALL.green=cx.green.map(parts=>({parts, __bb:bbOf([].concat(...parts))}));
+    ALL.water=cx.water.map(parts=>({parts, __bb:bbOf([].concat(...parts))}));
+    ALL.roads=rd.roads.map(c=>({c, __bb:bbOf([c])}));
+    buildContext();  // 底圖載好後補畫
+  }).catch(()=>{});
 }).catch(showErr);
 </script>
 </body>

@@ -31,32 +31,37 @@ SHP = ROOT / "gisdata" / "細計-面.shp"
 EMAP = ROOT / "gisdata" / "emap"
 
 
-def rings_of(geom, prec=1):
-    """(Multi)Polygon → 外環+內環座標陣列（四捨五入到 prec 位小數）."""
+def _q(v, prec):
+    """量化座標：prec=0 回整數（JSON 不帶 .0，最省），否則四捨五入到 prec 位."""
+    return int(round(v)) if prec == 0 else round(v, prec)
+
+
+def rings_of(geom, prec=0):
+    """(Multi)Polygon → 外環+內環座標陣列（座標量化到 prec）."""
     def one(poly):
-        out = [[[round(x, prec), round(y, prec)] for x, y in poly.exterior.coords]]
+        out = [[[_q(x, prec), _q(y, prec)] for x, y in poly.exterior.coords]]
         for it in poly.interiors:
-            out.append([[round(x, prec), round(y, prec)] for x, y in it.coords])
+            out.append([[_q(x, prec), _q(y, prec)] for x, y in it.coords])
         return out
     if geom.geom_type == "Polygon":
         return [one(geom)]
     return [one(p) for p in geom.geoms]
 
 
-def line_coords(geom, prec=1):
+def line_coords(geom, prec=0):
     """(Multi)Polygon 邊界 或 (Multi)LineString → 線段座標陣列."""
     lines = []
     gt = geom.geom_type
     if gt in ("Polygon", "MultiPolygon"):
         polys = [geom] if gt == "Polygon" else list(geom.geoms)
         for p in polys:
-            lines.append([[round(x, prec), round(y, prec)] for x, y in p.exterior.coords])
+            lines.append([[_q(x, prec), _q(y, prec)] for x, y in p.exterior.coords])
             for it in p.interiors:
-                lines.append([[round(x, prec), round(y, prec)] for x, y in it.coords])
+                lines.append([[_q(x, prec), _q(y, prec)] for x, y in it.coords])
     elif gt in ("LineString", "MultiLineString"):
         ls = [geom] if gt == "LineString" else list(geom.geoms)
         for l in ls:
-            lines.append([[round(x, prec), round(y, prec)] for x, y in l.coords])
+            lines.append([[_q(x, prec), _q(y, prec)] for x, y in l.coords])
     return lines
 
 
@@ -74,7 +79,7 @@ def main():
     print("載入細計-面、融合全市街廓…", flush=True)
     gdf = load_blocks(str(SHP), zone_field="分區代碼", assume_crs="EPSG:3826", encoding="big5")
     blocks = blocks_from_zones(gdf, keep_zones=buildable, min_area=300.0)
-    blocks["geometry"] = blocks.geometry.simplify(1.2)  # 簡化降大小
+    blocks["geometry"] = blocks.geometry.simplify(2.5)  # 簡化降大小
     blocks = blocks[~blocks.geometry.is_empty]
     total = 0
 
@@ -97,20 +102,20 @@ def main():
     green = []
     for r in gdf.itertuples():
         if str(r.zone).startswith("PE") and r.geometry.geom_type in ("Polygon", "MultiPolygon"):
-            green.append(rings_of(r.geometry.simplify(2)))
+            green.append(rings_of(r.geometry.simplify(4)))
     # 水域（e-map）
     water = []
     for fn in ("A_RIVERA.shp", "A_WATERA.shp"):
         g = gpd.read_file(str(EMAP / fn))
         for geom in g.geometry:
             if geom and geom.geom_type in ("Polygon", "MultiPolygon"):
-                water.append(rings_of(geom.simplify(2)))
+                water.append(rings_of(geom.simplify(4)))
     # 道路（e-map A_ROADA 面的邊界線，含內環＝雙邊街緣）
     roads = []
     gr = gpd.read_file(str(EMAP / "A_ROADA.shp"))
     for geom in gr.geometry:
         if geom:
-            for ln in line_coords(geom.simplify(3)):
+            for ln in line_coords(geom.simplify(6)):
                 if len(ln) > 1:
                     roads.append(ln)
     total += dump({"green": green, "water": water}, "context.json")
