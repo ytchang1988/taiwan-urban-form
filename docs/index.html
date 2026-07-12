@@ -136,7 +136,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/js-clipper/6.4.2/clipper.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
 
 <script type="module">
@@ -144,8 +144,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ===== 靜態版：所有運算在瀏覽器；資料自 docs/data/*.json 讀取 =====
-proj4.defs('EPSG:3826', '+proj=tmerc +lat_0=0 +lon_0=121 +k=0.9999 +x_0=250000 +y_0=0 +ellps=GRS80 +units=m +no_defs');
-const to4326 = (x,y)=>proj4('EPSG:3826','WGS84',[x,y]);
+if (window.proj4) proj4.defs('EPSG:3826', '+proj=tmerc +lat_0=0 +lon_0=121 +k=0.9999 +x_0=250000 +y_0=0 +ellps=GRS80 +units=m +no_defs');
+const to4326 = (x,y)=> window.proj4 ? proj4('EPSG:3826','WGS84',[x,y]) : [0,0];
 const WINDOW_R = 1000;
 let CENTER = [0,0], ALL = null, OVERVIEW = null, MINI = null, lastSummary = null;
 
@@ -161,7 +161,7 @@ function family(z){ z=String(z||'');
   if (z.startsWith('I')) return 'I'; return z; }
 
 // ---------- Clipper 平面幾何（座標為 EPSG:3826 公尺）----------
-const CL = ClipperLib, SC = 100;
+const CL = window.ClipperLib, SC = 100;
 const toPath = ring => ring.map(([x,y])=>({X:Math.round(x*SC),Y:Math.round(y*SC)}));
 const toRing = path => path.map(p=>[p.X/SC, p.Y/SC]);
 function clOffset(rings, delta){
@@ -285,6 +285,7 @@ function params(){ return { setback:+setback.value, spacing:+spacing.value, unit
   angle:+angle.value, fh:+floor_height.value, whole:document.getElementById('whole_only').checked,
   auto_align:document.getElementById('auto_align').checked, maxh:(+max_height.value)||null }; }
 function genInto(blocks){
+  if (!CL || !CL.ClipperOffset){ alert('幾何函式庫 (ClipperLib) 載入失敗，請重新整理頁面'); return; }
   showLoading('生成中…');
   setTimeout(()=>{ // 讓 loading 先畫出來
     const P=params(); const idset=new Set(blocks.map(b=>b.id));
